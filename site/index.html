@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FilterCheck – בדיקת נגישות אתרים דרך סינון</title>
+  <meta name="description" content="בדיקה אוטומטית של נגישות אתר דרך ספקי סינון אינטרנט, על ידי תחנות בדיקה של מתנדבים.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./">FilterCheck</a>
+    <nav>
+      <a href="volunteer.html">להתנדבות</a>
+      <a href="privacy.html">פרטיות</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>האם האתר נפתח דרך הסינון שלך?</h1>
+    <p class="lead">מזינים כתובת ובוחרים ספק סינון. התוצאה מגיעה מבדיקה אוטומטית שבוצעה בתחנה של מתנדב שמחובר לאותו ספק, ולא מדיווחים ידניים.</p>
+
+    <div id="notice" class="notice" hidden></div>
+
+    <form id="form" novalidate>
+      <label for="domain">כתובת האתר</label>
+      <input id="domain" name="domain" type="text" inputmode="url" dir="ltr" autocomplete="off"
+             placeholder="example.com" maxlength="2048" required>
+      <p class="hint">נבדק הדומיין בלבד. נתיב בתוך האתר (למשל <bdi dir="ltr">/page</bdi>) לא נבדק ולא נשמר.</p>
+
+      <label for="provider">ספק סינון</label>
+      <select id="provider" name="provider" required>
+        <option value="">בחרו ספק…</option>
+        <option value="etrog">אתרוג</option>
+        <option value="netfree">נטפרי</option>
+        <option value="rimon">רימון</option>
+      </select>
+
+      <div class="actions">
+        <button type="submit" id="submit">בדיקה</button>
+      </div>
+      <p id="error" class="error" role="alert" hidden></p>
+    </form>
+
+    <section id="result" class="card" aria-live="polite" hidden>
+      <h2 id="result-title"></h2>
+      <dl id="result-details"></dl>
+      <p id="result-note" class="hint"></p>
+    </section>
+
+    <section class="explain">
+      <h2>איך לקרוא את התוצאה</h2>
+      <ul>
+        <li><strong>נפתח בבדיקה</strong> – התחנה הצליחה לפתוח את האתר באותו רגע. זה לא מבטיח שהוא נפתח בכל מסלול או הגדרה אישית של הספק.</li>
+        <li><strong>חשד לחסימה</strong> – יש סימנים לחסימה, אבל לא הוכחה. כדאי לחכות לבדיקה נוספת.</li>
+        <li><strong>נחסם</strong> – זוהה דף חסימה שהתאמתו לספק אומתה על מכשיר אמיתי.</li>
+        <li><strong>לא חד-משמעי</strong> – התקבלה שגיאה שאפשר להסביר גם בלי סינון (תקלת רשת, האתר עצמו). לא מציגים בזה תוצאה בטוחה.</li>
+      </ul>
+      <p>מתחת לכל תוצאה מופיעים מועד הבדיקה, מספר התחנות שהסכימו עליה, והאם הספק של התחנה <em>אומת טכנית</em> או <em>הוצהר בלבד</em>.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>FilterCheck הוא פרויקט קטן ללא מטרות רווח. הקוד פתוח ב-<a href="https://github.com/mendihazan-ux/filtercheck" dir="ltr">GitHub</a>.</p>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
