@@ -35,7 +35,7 @@ func TestReachable(t *testing.T) {
 	}))
 	defer s.Close()
 	res := run(context.Background(), srvTarget(t, s), testOpts())
-	if res.Verdict != VerdictReachable || res.Outcome != OutcomeOK || res.Confidence != "high" {
+	if res.Verdict != VerdictReachable || res.Outcome != OutcomeOK || res.Confidence != "medium" {
 		t.Fatalf("got %+v", res)
 	}
 }

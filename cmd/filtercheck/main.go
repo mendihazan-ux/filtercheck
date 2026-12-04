@@ -120,6 +120,9 @@ func runCheck(args []string) int {
 		if *verbose && h.LocalError() != "" {
 			fmt.Printf("            raw error: %s\n", h.LocalError())
 		}
+		if *verbose && h.LocalDetail() != "" {
+			fmt.Printf("            page: %s\n", h.LocalDetail())
+		}
 	}
 	if res.RuleID != "" {
 		fmt.Printf("fingerprint: %s (%s)\n", res.RuleID, res.Provider)

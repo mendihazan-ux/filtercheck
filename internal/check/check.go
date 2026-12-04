@@ -12,6 +12,7 @@ import (
 	"crypto/tls"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -95,9 +96,22 @@ type Hop struct {
 	ChainTopFP string `json:"tls_chain_top_fp,omitempty"`
 
 	// Local only, never serialised: used for fingerprint matching and -v.
-	title string
-	ips   []net.IP
-	err   error
+	title       string
+	ips         []net.IP
+	err         error
+	bodyBytes   int
+	contentType string
+	server      string
+	snippet     string
+}
+
+// LocalDetail describes the page that answered: for showing on the volunteer's
+// own screen with -v, to help collect provider fingerprints. Never serialised.
+func (h Hop) LocalDetail() string {
+	if h.HTTPStatus == 0 {
+		return ""
+	}
+	return fmt.Sprintf("title=%q bytes_read=%d content_type=%q server=%q text=%q", h.title, h.bodyBytes, h.contentType, h.server, h.snippet)
 }
 
 // LocalError is the raw error text of a failed hop. It is for showing on the
@@ -216,7 +230,7 @@ func decide(res Result) (verdict, confidence, reason string) {
 		return VerdictInconclusive, "low", "redirect chain did not end within the limit"
 	case last.Outcome == OutcomeOK:
 		if last.HTTPStatus >= 200 && last.HTTPStatus < 400 {
-			return VerdictReachable, "high", "page answered"
+			return VerdictReachable, "medium", "a page answered; its content was not compared with a control, and a filter's block page can also answer 200"
 		}
 		return VerdictInconclusive, "low", "page answered with an error status, which may come from the site itself"
 	case first.Outcome == OutcomeDNSPrivate:
@@ -360,6 +374,10 @@ func fetchHop(ctx context.Context, t target.Target, reqURL string, o *Options) (
 	}
 
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, o.MaxBody)) // read and discard
+	hop.bodyBytes = len(body)
+	hop.contentType = resp.Header.Get("Content-Type")
+	hop.server = resp.Header.Get("Server")
+	hop.snippet = textSnippet(body)
 	if m := titleRe.FindSubmatch(body); m != nil {
 		title := spaceRe.ReplaceAllString(strings.TrimSpace(string(m[1])), " ")
 		if r := []rune(title); len(r) > 200 {
@@ -374,6 +392,17 @@ func fetchHop(ctx context.Context, t target.Target, reqURL string, o *Options) (
 		}
 	}
 	return hop, nil
+}
+
+var tagRe = regexp.MustCompile(`(?is)<(script|style)[^>]*>.*?</(script|style)>|<[^>]+>`)
+
+// textSnippet returns the first 200 characters of visible text. Local only.
+func textSnippet(body []byte) string {
+	t := spaceRe.ReplaceAllString(strings.TrimSpace(tagRe.ReplaceAllString(string(body), " ")), " ")
+	if r := []rune(t); len(r) > 200 {
+		t = string(r[:200])
+	}
+	return t
 }
 
 // classify maps a Go error to an outcome using what we know about the stage.
