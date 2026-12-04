@@ -2,12 +2,41 @@ package rules
 
 import (
 	"net"
+	"strings"
 	"testing"
 )
 
-func TestDefaultIsEmptyAndValid(t *testing.T) {
-	if n := len(Default().Rules); n != 0 {
-		t.Fatalf("default rule set must ship empty, has %d rules", n)
+func TestDefaultRulesAreDocumentedAndAnonymous(t *testing.T) {
+	for _, r := range Default().Rules {
+		if r.Note == "" {
+			t.Errorf("rule %s has no note saying where it was observed", r.ID)
+		}
+		for _, bad := range []string{"user_id", "sigid", "565"} {
+			if strings.Contains(strings.ToLower(r.Value+r.Note), bad) {
+				t.Errorf("rule %s contains an account identifier (%s)", r.ID, bad)
+			}
+		}
+	}
+}
+
+func TestEtrogBlockPageRule(t *testing.T) {
+	page := `<html><head></head><body><script type="text/javascript">try{window.location="https://safepage.etrog.net.il/?a=block/block1&url=x";}catch(e){}</script></body></html>`
+	f := Features{CertIssuer: "Netspark www.netspark.com", BodyHead: page, BodyBytes: len(page)}
+	m, ok := Default().Match(f)
+	if !ok || m.Provider != "etrog" || !m.Verified {
+		t.Fatalf("block page not matched: %+v ok=%v", m, ok)
+	}
+
+	// A big ordinary page that mentions the same text must not match.
+	f.BodyBytes = 50000
+	if _, ok := Default().Match(f); ok {
+		t.Error("a large page must not match the block page rule")
+	}
+	// Same page without the filter's certificate must not match.
+	f.BodyBytes = len(page)
+	f.CertIssuer = "DigiCert Inc"
+	if _, ok := Default().Match(f); ok {
+		t.Error("the block page rule must require the filter certificate")
 	}
 }
 

@@ -112,7 +112,7 @@ func (h Hop) LocalDetail() string {
 	if h.HTTPStatus == 0 {
 		return ""
 	}
-	return fmt.Sprintf("title=%q bytes_read=%d content_type=%q server=%q text=%q\n            raw_start=%q", h.title, h.bodyBytes, h.contentType, h.server, h.snippet, h.rawHead)
+	return fmt.Sprintf("title=%q bytes_read=%d content_type=%q server=%q text=%q\n            raw_start=%q", h.title, h.bodyBytes, h.contentType, h.server, h.snippet, truncate(h.rawHead, 600))
 }
 
 // LocalError is the raw error text of a failed hop. It is for showing on the
@@ -194,6 +194,10 @@ func run(ctx context.Context, t target.Target, opts Options) Result {
 		feat.DNSIPs = append(feat.DNSIPs, h.ips...)
 		if i > 0 {
 			feat.RedirectHosts = append(feat.RedirectHosts, h.Host)
+		}
+		if h.HTTPStatus != 0 {
+			// The final page that answered is the one that can be a block page.
+			feat.BodyHead, feat.BodyBytes = h.rawHead, h.bodyBytes
 		}
 	}
 	if m, ok := opts.Rules.Match(feat); ok {
@@ -379,8 +383,8 @@ func fetchHop(ctx context.Context, t target.Target, reqURL string, o *Options) (
 	hop.contentType = resp.Header.Get("Content-Type")
 	hop.server = resp.Header.Get("Server")
 	hop.snippet = textSnippet(body)
-	if len(body) > 600 {
-		hop.rawHead = string(body[:600])
+	if len(body) > 2048 {
+		hop.rawHead = string(body[:2048])
 	} else {
 		hop.rawHead = string(body)
 	}
@@ -398,6 +402,13 @@ func fetchHop(ctx context.Context, t target.Target, reqURL string, o *Options) (
 		}
 	}
 	return hop, nil
+}
+
+func truncate(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
 }
 
 var tagRe = regexp.MustCompile(`(?is)<(script|style)[^>]*>.*?</(script|style)>|<[^>]+>`)

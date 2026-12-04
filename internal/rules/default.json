@@ -1,4 +1,15 @@
 {
   "version": 1,
-  "rules": []
+  "rules": [
+    {
+      "id": "etrog-safepage-js-redirect",
+      "provider": "etrog",
+      "type": "body_contains",
+      "value": "safepage.etrog.net.il",
+      "verified": true,
+      "max_body_bytes": 2048,
+      "require_cert_issuer": "netspark",
+      "note": "Seen 2026-12-04 on a Windows machine behind Etrog, for three blocked domains. The filter answers HTTP 200 with a ~400 byte page from lighttpd whose only content is a script redirecting to safepage.etrog.net.il. Not yet checked on a second Etrog machine or another provider."
+    }
+  ]
 }

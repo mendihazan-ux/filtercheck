@@ -24,6 +24,7 @@ const (
 	RedirectHost       = "redirect_host"        // exact host of a redirect target
 	TitleContains      = "title_contains"       // text in the page title (matched locally, never reported)
 	DNSAnswerIn        = "dns_answer_in"        // an IP or CIDR returned by DNS
+	BodyContains       = "body_contains"        // text in the first bytes of the page (matched locally, never reported)
 )
 
 type Rule struct {
@@ -35,6 +36,11 @@ type Rule struct {
 	// behind the provider. Unverified rules never produce a "matched" verdict.
 	Verified bool   `json:"verified"`
 	Note     string `json:"note,omitempty"`
+
+	// Optional extra conditions. All must hold, so that an ordinary website
+	// that merely mentions a provider cannot fake a block page.
+	MaxBodyBytes      int    `json:"max_body_bytes,omitempty"`      // the page must be at most this big
+	RequireCertIssuer string `json:"require_cert_issuer,omitempty"` // the certificate issuer must contain this
 }
 
 type Set struct {
@@ -48,6 +54,8 @@ type Features struct {
 	RedirectHosts []string
 	Title         string
 	DNSIPs        []net.IP
+	BodyHead      string // first bytes of the final page
+	BodyBytes     int    // size of what was read from the final page
 }
 
 // Match is a rule that fired.
@@ -80,7 +88,7 @@ func Parse(b []byte) (*Set, error) {
 	}
 	for i, r := range s.Rules {
 		switch r.Type {
-		case CertIssuerContains, RedirectHost, TitleContains, DNSAnswerIn:
+		case CertIssuerContains, RedirectHost, TitleContains, DNSAnswerIn, BodyContains:
 		default:
 			return nil, fmt.Errorf("rule %d (%s): unknown type %q", i, r.ID, r.Type)
 		}
@@ -117,7 +125,15 @@ func (s *Set) Match(f Features) (Match, bool) {
 
 func (r Rule) matches(f Features) bool {
 	v := strings.ToLower(r.Value)
+	if r.MaxBodyBytes > 0 && (f.BodyBytes == 0 || f.BodyBytes > r.MaxBodyBytes) {
+		return false
+	}
+	if r.RequireCertIssuer != "" && !strings.Contains(strings.ToLower(f.CertIssuer), strings.ToLower(r.RequireCertIssuer)) {
+		return false
+	}
 	switch r.Type {
+	case BodyContains:
+		return f.BodyHead != "" && strings.Contains(strings.ToLower(f.BodyHead), v)
 	case CertIssuerContains:
 		return f.CertIssuer != "" && strings.Contains(strings.ToLower(f.CertIssuer), v)
 	case RedirectHost:

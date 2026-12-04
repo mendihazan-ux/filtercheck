@@ -224,3 +224,23 @@ func TestRedirectLoopEndsInconclusive(t *testing.T) {
 		t.Fatalf("got verdict %s with %d hops", res.Verdict, len(res.Hops))
 	}
 }
+
+func TestBlockPageInBodyMatchesVerifiedRule(t *testing.T) {
+	page := `<html><body><script>window.location="https://safepage.example-filter.test/?a=block"</script></body></html>`
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.Write([]byte(page)) // HTTP 200, like the real filter
+	}))
+	defer s.Close()
+	set, _ := rules.Parse([]byte(`{"version":1,"rules":[{"id":"b1","provider":"examplefilter","type":"body_contains","value":"safepage.example-filter.test","verified":true,"max_body_bytes":2048}]}`))
+	o := testOpts()
+	o.Rules = set
+	res := run(context.Background(), srvTarget(t, s), o)
+	if res.Verdict != VerdictBlockedMatched || res.Provider != "examplefilter" {
+		t.Fatalf("a block page answered with 200 must be recognised: %+v", res)
+	}
+	b, _ := json.Marshal(res)
+	if strings.Contains(string(b), "safepage") {
+		t.Fatalf("page content leaked into JSON: %s", b)
+	}
+}
