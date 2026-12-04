@@ -100,6 +100,15 @@ type Hop struct {
 	err   error
 }
 
+// LocalError is the raw error text of a failed hop. It is for showing on the
+// volunteer's own screen only and is never part of the JSON result.
+func (h Hop) LocalError() string {
+	if h.err == nil {
+		return ""
+	}
+	return h.err.Error()
+}
+
 type Control struct {
 	Used      bool  `json:"used"`
 	Available bool  `json:"available"`

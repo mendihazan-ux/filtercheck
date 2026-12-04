@@ -30,6 +30,7 @@ Flags for check:
                    (sends the domain to that resolver; off by default)
   -rules <file>    provider fingerprint rules (default: built-in, currently empty)
   -timeout <dur>   overall timeout (default 15s)
+  -v               also show the raw error text on this screen (never part of the JSON)
 
 Only http/https, ports 80/443 and domain names are accepted. Only the domain is
 checked: any path in the address is ignored.
@@ -59,6 +60,7 @@ func runCheck(args []string) int {
 	control := fs.Bool("control", false, "")
 	rulesPath := fs.String("rules", "", "")
 	timeout := fs.Duration("timeout", 15*time.Second, "")
+	verbose := fs.Bool("v", false, "")
 	// Go's flag package stops at the first non-flag; allow flags after the address too.
 	var addr string
 	rest := args
@@ -112,6 +114,12 @@ func runCheck(args []string) int {
 			fmt.Printf(", HTTP %d", h.HTTPStatus)
 		}
 		fmt.Println(")")
+		if h.TLSIssuer != "" {
+			fmt.Printf("            certificate issuer: %s\n", h.TLSIssuer)
+		}
+		if *verbose && h.LocalError() != "" {
+			fmt.Printf("            raw error: %s\n", h.LocalError())
+		}
 	}
 	if res.RuleID != "" {
 		fmt.Printf("fingerprint: %s (%s)\n", res.RuleID, res.Provider)
