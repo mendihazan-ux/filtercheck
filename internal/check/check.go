@@ -103,6 +103,7 @@ type Hop struct {
 	contentType string
 	server      string
 	snippet     string
+	rawHead     string
 }
 
 // LocalDetail describes the page that answered: for showing on the volunteer's
@@ -111,7 +112,7 @@ func (h Hop) LocalDetail() string {
 	if h.HTTPStatus == 0 {
 		return ""
 	}
-	return fmt.Sprintf("title=%q bytes_read=%d content_type=%q server=%q text=%q", h.title, h.bodyBytes, h.contentType, h.server, h.snippet)
+	return fmt.Sprintf("title=%q bytes_read=%d content_type=%q server=%q text=%q\n            raw_start=%q", h.title, h.bodyBytes, h.contentType, h.server, h.snippet, h.rawHead)
 }
 
 // LocalError is the raw error text of a failed hop. It is for showing on the
@@ -378,6 +379,11 @@ func fetchHop(ctx context.Context, t target.Target, reqURL string, o *Options) (
 	hop.contentType = resp.Header.Get("Content-Type")
 	hop.server = resp.Header.Get("Server")
 	hop.snippet = textSnippet(body)
+	if len(body) > 600 {
+		hop.rawHead = string(body[:600])
+	} else {
+		hop.rawHead = string(body)
+	}
 	if m := titleRe.FindSubmatch(body); m != nil {
 		title := spaceRe.ReplaceAllString(strings.TrimSpace(string(m[1])), " ")
 		if r := []rune(title); len(r) > 200 {
