@@ -41,6 +41,7 @@ type Rule struct {
 	// that merely mentions a provider cannot fake a block page.
 	MaxBodyBytes      int    `json:"max_body_bytes,omitempty"`      // the page must be at most this big
 	RequireCertIssuer string `json:"require_cert_issuer,omitempty"` // the certificate issuer must contain this
+	RequirePlainHTTP  bool   `json:"require_plain_http,omitempty"`  // the final page must have been fetched without TLS
 }
 
 type Set struct {
@@ -56,6 +57,7 @@ type Features struct {
 	DNSIPs        []net.IP
 	BodyHead      string // first bytes of the final page
 	BodyBytes     int    // size of what was read from the final page
+	PlainHTTP     bool   // the final page was fetched over http, without TLS
 }
 
 // Match is a rule that fired.
@@ -126,6 +128,9 @@ func (s *Set) Match(f Features) (Match, bool) {
 func (r Rule) matches(f Features) bool {
 	v := strings.ToLower(r.Value)
 	if r.MaxBodyBytes > 0 && (f.BodyBytes == 0 || f.BodyBytes > r.MaxBodyBytes) {
+		return false
+	}
+	if r.RequirePlainHTTP && !f.PlainHTTP {
 		return false
 	}
 	if r.RequireCertIssuer != "" && !strings.Contains(strings.ToLower(f.CertIssuer), strings.ToLower(r.RequireCertIssuer)) {

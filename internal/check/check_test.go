@@ -265,3 +265,16 @@ func TestOrdinaryPageIsNotAnInterstitial(t *testing.T) {
 		t.Fatalf("a normal page with visible text must stay reachable: %+v", res)
 	}
 }
+
+func TestCloudflareChallengeIsNotAFilterBlock(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Server", "cloudflare")
+		w.WriteHeader(http.StatusForbidden)
+		w.Write([]byte("<title>Just a moment...</title>"))
+	}))
+	defer s.Close()
+	res := run(context.Background(), srvTarget(t, s), testOpts())
+	if res.Verdict != VerdictInconclusive || !strings.Contains(res.Reason, "Cloudflare") {
+		t.Fatalf("got %+v", res)
+	}
+}

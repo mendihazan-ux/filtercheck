@@ -89,3 +89,16 @@ func TestMatch(t *testing.T) {
 		t.Error("draft rule must not be reported as verified")
 	}
 }
+
+func TestEtrogBlockPageOverPlainHTTP(t *testing.T) {
+	page := `<html><body><script>window.location="https://safepage.etrog.net.il/?a=block/block1";</script></body></html>`
+	f := Features{BodyHead: page, BodyBytes: len(page), PlainHTTP: true}
+	if m, ok := Default().Match(f); !ok || m.Provider != "etrog" {
+		t.Fatalf("plain http block page not matched: %+v ok=%v", m, ok)
+	}
+	// Over https the same page without the filter certificate must not match.
+	f.PlainHTTP = false
+	if _, ok := Default().Match(f); ok {
+		t.Error("https page without the filter certificate must not match")
+	}
+}

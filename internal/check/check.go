@@ -104,6 +104,7 @@ type Hop struct {
 	server       string
 	snippet      string
 	rawHead      string
+	plain        bool // fetched over http, without TLS
 	interstitial bool // tiny page that only redirects by script: typical of a filter's block page
 }
 
@@ -198,7 +199,7 @@ func run(ctx context.Context, t target.Target, opts Options) Result {
 		}
 		if h.HTTPStatus != 0 {
 			// The final page that answered is the one that can be a block page.
-			feat.BodyHead, feat.BodyBytes = h.rawHead, h.bodyBytes
+			feat.BodyHead, feat.BodyBytes, feat.PlainHTTP = h.rawHead, h.bodyBytes, h.plain
 		}
 	}
 	if m, ok := opts.Rules.Match(feat); ok {
@@ -239,6 +240,9 @@ func decide(res Result) (verdict, confidence, reason string) {
 	case last.Outcome == OutcomeOK:
 		if last.HTTPStatus >= 200 && last.HTTPStatus < 400 {
 			return VerdictReachable, "medium", "a page answered; its content was not compared with a control, and a filter's block page can also answer 200"
+		}
+		if strings.Contains(strings.ToLower(last.server), "cloudflare") && (last.HTTPStatus == 403 || last.HTTPStatus == 429 || last.HTTPStatus == 503) {
+			return VerdictInconclusive, "low", "the site's own bot protection (Cloudflare) answered; this says nothing about the filter"
 		}
 		return VerdictInconclusive, "low", "page answered with an error status, which may come from the site itself"
 	case first.Outcome == OutcomeDNSPrivate:
@@ -294,7 +298,7 @@ var titleRe = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
 var spaceRe = regexp.MustCompile(`\s+`)
 
 func fetchHop(ctx context.Context, t target.Target, reqURL string, o *Options) (Hop, *url.URL) {
-	hop := Hop{Host: t.Host, Stage: "dns"}
+	hop := Hop{Host: t.Host, Stage: "dns", plain: t.Scheme == "http"}
 
 	resolver := o.resolver
 	if resolver == nil {
