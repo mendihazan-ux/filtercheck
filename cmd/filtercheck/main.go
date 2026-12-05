@@ -5,11 +5,13 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/mendihazan-ux/filtercheck/internal/check"
@@ -30,6 +32,7 @@ Flags for check:
                    (sends the domain to that resolver; off by default)
   -rules <file>    provider fingerprint rules (default: built-in, currently empty)
   -timeout <dur>   overall timeout (default 15s)
+  -f <file>        check every address in a text file, one per line (max 200, with a pause between)
   -v               also show the raw error text on this screen (never part of the JSON)
 
 Only http/https, ports 80/443 and domain names are accepted. Only the domain is
@@ -61,6 +64,7 @@ func runCheck(args []string) int {
 	rulesPath := fs.String("rules", "", "")
 	timeout := fs.Duration("timeout", 15*time.Second, "")
 	verbose := fs.Bool("v", false, "")
+	file := fs.String("f", "", "")
 	// Go's flag package stops at the first non-flag; allow flags after the address too.
 	var addr string
 	rest := args
@@ -78,7 +82,7 @@ func runCheck(args []string) int {
 		addr = fs.Arg(0)
 		rest = fs.Args()[1:]
 	}
-	if addr == "" {
+	if addr == "" && *file == "" {
 		fmt.Fprint(os.Stderr, usage)
 		return 2
 	}
@@ -91,6 +95,9 @@ func runCheck(args []string) int {
 			return 2
 		}
 		set = s
+	}
+	if *file != "" {
+		return runBatch(*file, check.Options{Timeout: *timeout, Control: *control, Rules: set}, *asJSON)
 	}
 
 	res, err := check.Run(context.Background(), addr, check.Options{Timeout: *timeout, Control: *control, Rules: set})
@@ -129,6 +136,48 @@ func runCheck(args []string) int {
 	}
 	if res.Control.Used {
 		fmt.Printf("control:    available=%v\n", res.Control.Available)
+	}
+	return 0
+}
+
+// runBatch checks every address in a text file, one per line. Empty lines and
+// lines starting with # are ignored. Output is one compact line per address.
+func runBatch(path string, opts check.Options, asJSON bool) int {
+	f, err := os.Open(path)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "cannot open list:", err)
+		return 2
+	}
+	defer f.Close()
+
+	sc := bufio.NewScanner(f)
+	n := 0
+	for sc.Scan() {
+		line := strings.TrimSpace(strings.TrimPrefix(sc.Text(), "\ufeff"))
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if n >= 200 {
+			fmt.Fprintln(os.Stderr, "stopping after 200 addresses")
+			break
+		}
+		n++
+		res, err := check.Run(context.Background(), line, opts)
+		if err != nil {
+			fmt.Printf("%-32s refused: %v\n", line, err)
+			continue
+		}
+		if asJSON {
+			b, _ := json.Marshal(res)
+			fmt.Println(string(b))
+		} else {
+			fp := ""
+			if res.RuleID != "" {
+				fp = res.RuleID
+			}
+			fmt.Printf("%-32s %-18s %-8s %-20s %s\n", res.Domain, res.Verdict, res.Confidence, res.Outcome, fp)
+		}
+		time.Sleep(500 * time.Millisecond) // gentle: one at a time, with a pause
 	}
 	return 0
 }

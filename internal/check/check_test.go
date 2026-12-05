@@ -244,3 +244,24 @@ func TestBlockPageInBodyMatchesVerifiedRule(t *testing.T) {
 		t.Fatalf("page content leaked into JSON: %s", b)
 	}
 }
+
+func TestUnknownBlockPageLooksSuspicious(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`<html><body><script>try{window.location="https://block.unknown-filter.test/?x=1";}catch(e){}</script></body></html>`))
+	}))
+	defer s.Close()
+	res := run(context.Background(), srvTarget(t, s), testOpts())
+	if res.Verdict != VerdictBlockedSuspect || res.Confidence != "low" || res.Provider != "" {
+		t.Fatalf("an unrecognised tiny redirect page should be a low-confidence suspicion: %+v", res)
+	}
+}
+
+func TestOrdinaryPageIsNotAnInterstitial(t *testing.T) {
+	page := `<html><head><title>News</title></head><body><h1>Today</h1><p>` + strings.Repeat("real article text ", 30) + `</p><script>window.location.hash="x"</script></body></html>`
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(page)) }))
+	defer s.Close()
+	res := run(context.Background(), srvTarget(t, s), testOpts())
+	if res.Verdict != VerdictReachable {
+		t.Fatalf("a normal page with visible text must stay reachable: %+v", res)
+	}
+}

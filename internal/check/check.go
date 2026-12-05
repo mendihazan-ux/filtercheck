@@ -96,14 +96,15 @@ type Hop struct {
 	ChainTopFP string `json:"tls_chain_top_fp,omitempty"`
 
 	// Local only, never serialised: used for fingerprint matching and -v.
-	title       string
-	ips         []net.IP
-	err         error
-	bodyBytes   int
-	contentType string
-	server      string
-	snippet     string
-	rawHead     string
+	title        string
+	ips          []net.IP
+	err          error
+	bodyBytes    int
+	contentType  string
+	server       string
+	snippet      string
+	rawHead      string
+	interstitial bool // tiny page that only redirects by script: typical of a filter's block page
 }
 
 // LocalDetail describes the page that answered: for showing on the volunteer's
@@ -233,6 +234,8 @@ func decide(res Result) (verdict, confidence, reason string) {
 		return VerdictRefused, "high", "destination refused by safety policy"
 	case last.Outcome == OutcomeOK && last.HTTPStatus >= 300 && last.HTTPStatus < 400:
 		return VerdictInconclusive, "low", "redirect chain did not end within the limit"
+	case last.Outcome == OutcomeOK && last.interstitial:
+		return VerdictBlockedSuspect, "low", "tiny page that only redirects by script, typical of a filter's block page (provider not recognised)"
 	case last.Outcome == OutcomeOK:
 		if last.HTTPStatus >= 200 && last.HTTPStatus < 400 {
 			return VerdictReachable, "medium", "a page answered; its content was not compared with a control, and a filter's block page can also answer 200"
@@ -383,6 +386,7 @@ func fetchHop(ctx context.Context, t target.Target, reqURL string, o *Options) (
 	hop.contentType = resp.Header.Get("Content-Type")
 	hop.server = resp.Header.Get("Server")
 	hop.snippet = textSnippet(body)
+	hop.interstitial = looksLikeInterstitial(body, hop.snippet)
 	if len(body) > 2048 {
 		hop.rawHead = string(body[:2048])
 	} else {
@@ -402,6 +406,15 @@ func fetchHop(ctx context.Context, t target.Target, reqURL string, o *Options) (
 		}
 	}
 	return hop, nil
+}
+
+var redirectScriptRe = regexp.MustCompile(`(?i)(window\.location|document\.location|location\.href|location\.replace)\s*[=(]|http-equiv\s*=\s*["']?refresh`)
+
+// looksLikeInterstitial reports a tiny page with no visible text whose only job
+// is to redirect. Filters often answer blocked requests this way, with HTTP 200.
+// It is a hint, never proof: ordinary sites can also redirect by script.
+func looksLikeInterstitial(body []byte, text string) bool {
+	return len(body) > 0 && len(body) <= 2048 && len([]rune(text)) < 40 && redirectScriptRe.Match(body)
 }
 
 func truncate(s string, n int) string {
