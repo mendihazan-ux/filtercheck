@@ -40,7 +40,7 @@ type Rule struct {
 	// Optional extra conditions. All must hold, so that an ordinary website
 	// that merely mentions a provider cannot fake a block page.
 	MaxBodyBytes      int    `json:"max_body_bytes,omitempty"`      // the page must be at most this big
-	RequireCertIssuer string `json:"require_cert_issuer,omitempty"` // the certificate issuer must contain this
+	RequireCertIssuer string `json:"require_cert_issuer,omitempty"` // the certificate on the hop that served the final page must contain this
 	RequirePlainHTTP  bool   `json:"require_plain_http,omitempty"`  // the final page must have been fetched without TLS
 }
 
@@ -51,7 +51,8 @@ type Set struct {
 
 // Features is what a check observed. It stays on the machine.
 type Features struct {
-	CertIssuer    string
+	CertIssuer    string // issuer seen on any hop of the chain
+	BodyIssuer    string // issuer on the hop that served the final page
 	RedirectHosts []string
 	Title         string
 	DNSIPs        []net.IP
@@ -133,7 +134,7 @@ func (r Rule) matches(f Features) bool {
 	if r.RequirePlainHTTP && !f.PlainHTTP {
 		return false
 	}
-	if r.RequireCertIssuer != "" && !strings.Contains(strings.ToLower(f.CertIssuer), strings.ToLower(r.RequireCertIssuer)) {
+	if r.RequireCertIssuer != "" && !strings.Contains(strings.ToLower(f.BodyIssuer), strings.ToLower(r.RequireCertIssuer)) {
 		return false
 	}
 	switch r.Type {

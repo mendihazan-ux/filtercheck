@@ -21,7 +21,7 @@ func TestDefaultRulesAreDocumentedAndAnonymous(t *testing.T) {
 
 func TestEtrogBlockPageRule(t *testing.T) {
 	page := `<html><head></head><body><script type="text/javascript">try{window.location="https://safepage.etrog.net.il/?a=block/block1&url=x";}catch(e){}</script></body></html>`
-	f := Features{CertIssuer: "Netspark www.netspark.com", BodyHead: page, BodyBytes: len(page)}
+	f := Features{BodyIssuer: "Netspark www.netspark.com", BodyHead: page, BodyBytes: len(page)}
 	m, ok := Default().Match(f)
 	if !ok || m.Provider != "etrog" || !m.Verified {
 		t.Fatalf("block page not matched: %+v ok=%v", m, ok)
@@ -34,7 +34,7 @@ func TestEtrogBlockPageRule(t *testing.T) {
 	}
 	// Same page without the filter's certificate must not match.
 	f.BodyBytes = len(page)
-	f.CertIssuer = "DigiCert Inc"
+	f.BodyIssuer = "DigiCert Inc"
 	if _, ok := Default().Match(f); ok {
 		t.Error("the block page rule must require the filter certificate")
 	}
@@ -100,5 +100,21 @@ func TestEtrogBlockPageOverPlainHTTP(t *testing.T) {
 	f.PlainHTTP = false
 	if _, ok := Default().Match(f); ok {
 		t.Error("https page without the filter certificate must not match")
+	}
+}
+
+// Regression: youtube.com redirects (Google certificate) to www.youtube.com, where
+// the filter answers with its block page (filter certificate). The certificate
+// requirement must look at the hop that served the page, not the first hop.
+func TestBlockPageAfterRedirectUsesFinalHopCertificate(t *testing.T) {
+	page := `<html><body><script>window.location="https://safepage.etrog.net.il/?a=block/block1";</script></body></html>`
+	f := Features{
+		CertIssuer: "Google Trust Services WE2",
+		BodyIssuer: "Netspark www.netspark.com",
+		BodyHead:   page,
+		BodyBytes:  len(page),
+	}
+	if m, ok := Default().Match(f); !ok || m.Provider != "etrog" {
+		t.Fatalf("block page after a redirect not matched: %+v ok=%v", m, ok)
 	}
 }

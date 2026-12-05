@@ -200,6 +200,7 @@ func run(ctx context.Context, t target.Target, opts Options) Result {
 		if h.HTTPStatus != 0 {
 			// The final page that answered is the one that can be a block page.
 			feat.BodyHead, feat.BodyBytes, feat.PlainHTTP = h.rawHead, h.bodyBytes, h.plain
+			feat.BodyIssuer = h.TLSIssuer
 		}
 	}
 	if m, ok := opts.Rules.Match(feat); ok {
